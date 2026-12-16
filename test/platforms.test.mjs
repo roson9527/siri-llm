@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { ARGUMENTS } from "../src/arguments.mjs";
 import { bundleOptions } from "../bundle-options.mjs";
-import { ENTRY_PATH, IMAGE_HOST, OAUTH_HOST, PATTERNS, SIRI_HOST } from "../src/constants.mjs";
+import { ENTRY_PATH, IMAGE_HOST, OAUTH_HOST, PATTERNS, SHADOWROCKET_RESPONSE_PATTERN, SIRI_HOST } from "../src/constants.mjs";
 import { renderLoon, renderModule, renderQuanX, renderShadowrocket, renderStash } from "../src/module.mjs";
 
 /**
@@ -252,8 +252,8 @@ test("Shadowrocket：只有 [Script] 和 [MITM] 两段，没有 [Panel]、engine
 	assert.ok(!sr.includes("argument="), "Shadowrocket 脚本不带 argument");
 
 	const scripts = section(sr, "[Script]");
-	assert.equal(scripts.length, HOOKS.length);
-	for (const [index, line] of scripts.entries()) {
+	assert.equal(scripts.length, HOOKS.length + 1);
+	for (const [index, line] of scripts.slice(0, HOOKS.length).entries()) {
 		const name = HOOKS[index];
 		const hook = surgeHook(name);
 		const match = /^SiriLLM\.(\w+) = type=http-request, pattern=(\S+), (requires-body=true, )?(binary-body-mode=true, )?timeout=(\d+), script-path=(\S+)$/.exec(line);
@@ -265,6 +265,16 @@ test("Shadowrocket：只有 [Script] 和 [MITM] 两段，没有 [Panel]、engine
 		assert.equal(Number(match[5]), hook.timeout, `${name} 超时`);
 		assert.equal(match[6], `${BASE}/SiriLLM.${name}.js`);
 	}
+	assert.equal(
+		scripts[HOOKS.length],
+		`SiriLLM.response = type=http-response, pattern=${SHADOWROCKET_RESPONSE_PATTERN}, requires-body=true, timeout=30, script-path=${BASE}/SiriLLM.response.js`,
+	);
+	const respPattern = new RegExp(SHADOWROCKET_RESPONSE_PATTERN);
+	assert.ok(respPattern.test(`https://${SIRI_HOST}/siri-llm-resp/0123456789abcdef`));
+	assert.ok(respPattern.test(`https://${OAUTH_HOST}/siri-llm-resp/0123456789abcdef`));
+	assert.ok(respPattern.test(`https://${OAUTH_HOST}/siri-llm/api/state`));
+	assert.ok(respPattern.test(`https://${SIRI_HOST}/v1/sessions/responses`));
+	assert.ok(!respPattern.test(`https://${OAUTH_HOST}/gateway/oauth/banned`));
 });
 
 test("脚本路径：不给网址前缀就是文件名；前缀末尾有斜杠也不会出现双斜杠", () => {

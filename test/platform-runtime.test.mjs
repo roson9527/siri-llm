@@ -285,25 +285,40 @@ test("设置面板页面带着各工具的名字：Loon、Stash、Shadowrocket �
 	}
 });
 
-test("Shadowrocket：请求走通、放行返回 {} 并走 $notification、缺配置提示去设置面板、账号名脚本正常", async t => {
+/** 模拟 Shadowrocket 的两段式 POST：Stage 1 改写为空请求并暂存响应，Stage 2 (http-response) 取出并还原响应 */
+async function runShadowrocketPost(sr, file, opts) {
+	const rewritten = await run(sr, file, opts);
+	assert.match(rewritten.url, /^https:\/\/(?:prod-yabuli|oauth2-open)\.qianwen\.com\/siri-llm-resp\/[0-9a-f]{16}$/);
+	assert.equal(rewritten.body, "", "不向原服务器发送用户提问或请求体");
+	assert.equal(rewritten.headers.Authorization, undefined, "不透传原 Authorization");
+	const rid = rewritten.headers["X-Siri-Resp-Id"];
+	assert.match(rid, /^[0-9a-f]{16}$/);
+	const out = await run(sr, "SiriLLM.response.js", { url: rewritten.url, method: "POST", headers: rewritten.headers, body: "" });
+	assert.equal(sr.store.get(`SiriLLMResp_${rid}`), "", "Stage 2 取走后立刻清理暂存");
+	return out;
+}
+
+test("Shadowrocket：POST 走两段式桥接、放行返回 {} 并走 $notification、缺配置提示去设置面板、GET 账号名直出", async t => {
 	const up = await startUpstream((_, res) => reply(res, openaiReply("来自 Shadowrocket 的回答")));
 	t.after(() => up.close());
 	const sr = createShadowrocket();
 
-	const missing = await run(sr, "SiriLLM.request.js", { body: ask });
-	assert.equal(missing.response.status, 200);
-	assert.equal(joinDeltas(parseFrames(missing.response.body)).json.content, "还没配置好\n原因：Grok 的密钥（GrokKey）没填。\n处理：请在设置面板里补上（iOS 设置 > 千问 > 反馈与申诉）。");
+	const missing = await runShadowrocketPost(sr, "SiriLLM.request.js", { body: ask, headers: { Authorization: "Bearer secret-jwt" } });
+	assert.equal(missing.status, 200);
+	assert.equal(joinDeltas(parseFrames(missing.body)).json.content, "还没配置好\n原因：Grok 的密钥（GrokKey）没填。\n处理：请在设置面板里补上（iOS 设置 > 千问 > 反馈与申诉）。");
 
 	saveSettings(sr, relaySettings(up));
-	const out = await run(sr, "SiriLLM.request.js", { body: ask });
-	assert.equal(out.response.status, 200);
-	assert.equal(joinDeltas(parseFrames(out.response.body)).json.content, "来自 Shadowrocket 的回答");
+	const out = await runShadowrocketPost(sr, "SiriLLM.request.js", { body: ask, headers: { Authorization: "Bearer secret-jwt" } });
+	assert.equal(out.status, 200);
+	assert.equal(joinDeltas(parseFrames(out.body)).json.content, "来自 Shadowrocket 的回答");
 	assert.equal(JSON.parse(sr.store.get("SiriLLM")).ok, 1);
 
 	const passThrough = await run(sr, "SiriLLM.request.js", { body: JSON.stringify({ hello: 1 }) });
 	assert.equal(JSON.stringify(passThrough), "{}");
 	assert.equal(sr.notifications.length, 1);
 	assert.equal(sr.notifications[0].subtitle, "请求格式看不懂，已交给千问");
+	const passResp = await run(sr, "SiriLLM.response.js", { url: SIRI_URL, method: "POST", headers: {} });
+	assert.equal(JSON.stringify(passResp), "{}", "放行的千问原响应不被修改");
 
 	const jwtPayload = Buffer.from(JSON.stringify({ sub: "sr-user-42" })).toString("base64url");
 	const account = await run(sr, "SiriLLM.account.js", { url: `https://${OAUTH_HOST}/gateway/oauth2/me`, method: "GET", headers: { Authorization: `Bearer h.${jwtPayload}.s` } });
@@ -311,9 +326,17 @@ test("Shadowrocket：请求走通、放行返回 {} 并走 $notification、缺�
 	assert.deepEqual(JSON.parse(account.response.body), { id: "sr-user-42", name: "m" });
 });
 
-test("Shadowrocket：恢复设置写成空串（没有删除接口），读取仍然正常、回到默认值", async () => {
+test("Shadowrocket：设置面板 POST 接口走两段式桥接，恢复设置写成空串后回到默认值", async () => {
 	const sr = createShadowrocket();
-	const state = await saveThenReset(sr);
+	const origin = `https://${OAUTH_HOST}`;
+	const entry = await run(sr, "SiriLLM.web.js", { url: `${origin}${ENTRY_PATH}`, method: "GET" });
+	const token = new URL(entry.response.headers.Location).searchParams.get("t");
+	const post = async (action, body) =>
+		JSON.parse((await runShadowrocketPost(sr, "SiriLLM.web.js", { url: `${origin}${PANEL_PATH}api/${action}`, headers: { "x-siri-token": token, "sec-fetch-site": "same-origin" }, body: JSON.stringify(body) })).body);
+	assert.equal((await post("save", { set: { Timeout: "45" } })).ok, true);
+	assert.equal(JSON.parse(sr.store.get("SiriLLMSettings")).Timeout, "45");
+	assert.equal((await post("reset", {})).ok, true);
+	const state = await post("state", {});
 	assert.equal(sr.store.get("SiriLLMSettings"), "");
 	assert.equal(state.ok, true);
 	assert.equal(state.values.Timeout, "60");
@@ -335,8 +358,8 @@ test("Shadowrocket：画图下载图片（含 ArrayBuffer 响应）并由图片�
 	const origGet = sr.globals.$httpClient.get;
 	sr.globals.$httpClient.get = (opts, cb) => origGet(opts, (err, res, body) => cb(err, res, opts["binary-mode"] && ArrayBuffer.isView(body) ? body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength) : body));
 	saveSettings(sr, { ...relaySettings(up), ImageProvider: "relay", ImageModel: "img" });
-	const out = await run(sr, "SiriLLM.request.js", { body: JSON.stringify(siriBody([{ type: "text", text: "嘿Siri让千问画一枚小火箭" }])) });
-	const frames = parseFrames(out.response.body);
+	const out = await runShadowrocketPost(sr, "SiriLLM.request.js", { body: JSON.stringify(siriBody([{ type: "text", text: "嘿Siri让千问画一枚小火箭" }])) });
+	const frames = parseFrames(out.body);
 	assert.equal(joinDeltas(frames).json.content, "一枚小火箭");
 	const url = frames.find(f => f.event.endsWith("images[].added")).data["session.response.choices[].items[].image_generator_call.images[].added"].image.url;
 
@@ -356,7 +379,11 @@ test("画图成功后图片放得进 Loon / Stash / Shadowrocket 的存储（超
 	for (const [name, env] of [["Loon", createLoon()], ["Stash", createStash()], ["Shadowrocket", createShadowrocket()]]) {
 		const argument = name === "Loon" ? { ...relaySettings(up), ImageProvider: "relay", ImageModel: "img" } : undefined;
 		if (!argument) saveSettings(env, { ...relaySettings(up), ImageProvider: "relay", ImageModel: "img" });
-		for (let i = 0; i < 7; i++) await run(env, "SiriLLM.request.js", { body: JSON.stringify(siriBody([{ type: "text", text: `嘿Siri让千问画图${i}` }])), argument });
+		for (let i = 0; i < 7; i++) {
+			const req = { body: JSON.stringify(siriBody([{ type: "text", text: `嘿Siri让千问画图${i}` }])), argument };
+			if (name === "Shadowrocket") await runShadowrocketPost(env, "SiriLLM.request.js", req);
+			else await run(env, "SiriLLM.request.js", req);
+		}
 		const keys = [...env.store.keys()].filter(key => key.startsWith("SiriLLMImage_"));
 		const live = keys.filter(key => env.store.get(key) !== "");
 		assert.equal(live.length, 5, `${name} 只留最新的 5 张`);

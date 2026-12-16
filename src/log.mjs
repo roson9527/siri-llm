@@ -1,5 +1,6 @@
 import { $app, Console, done } from "./deps.mjs";
 import { forward } from "./forward.mjs";
+import { bridgeHost, stashResponse } from "./shadowrocket-bridge.mjs";
 
 const RANK = { OFF: 0, ERROR: 1, WARN: 2, INFO: 3, DEBUG: 4, ALL: 5 };
 
@@ -47,6 +48,11 @@ export function complete(payload) {
 		const { style, ...tile } = payload;
 		const [backgroundColor, icon] = TILES[style] ?? TILES.info;
 		return done({ ...tile, backgroundColor, icon });
+	}
+	if ($app === "Shadowrocket" && payload.response) {
+		const host = bridgeHost();
+		const rewritten = host ? stashResponse(payload.response, host) : null;
+		if (rewritten) return done(rewritten);
 	}
 	done(payload);
 }

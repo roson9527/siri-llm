@@ -1,5 +1,5 @@
 import { ARGUMENTS, ON_OFF } from "./arguments.mjs";
-import { ENTRY_PATH, IMAGE_HOST, OAUTH_HOST, PATTERNS, SIRI_HOST } from "./constants.mjs";
+import { ENTRY_PATH, IMAGE_HOST, OAUTH_HOST, PATTERNS, SHADOWROCKET_RESPONSE_PATTERN, SIRI_HOST } from "./constants.mjs";
 
 const NAME = "Siri 大模型";
 const AUTHOR = "baby";
@@ -223,10 +223,13 @@ export function renderStash({ version, date, scriptBase = "" }) {
 export function renderShadowrocket({ version, date, scriptBase = "" }) {
 	const at = scriptUrl(scriptBase);
 	const icon = iconUrl(scriptBase);
-	const scripts = HOOKS.map(({ name, pattern, body, binary, timeout }) => {
-		const options = ["type=http-request", `pattern=${pattern}`, ...(body ? ["requires-body=true"] : []), ...(binary ? ["binary-body-mode=true"] : []), `timeout=${timeout}`, `script-path=${at(name)}`];
-		return `SiriLLM.${name} = ${options.join(", ")}`;
-	});
+	const scripts = [
+		...HOOKS.map(({ name, pattern, body, binary, timeout }) => {
+			const options = ["type=http-request", `pattern=${pattern}`, ...(body ? ["requires-body=true"] : []), ...(binary ? ["binary-body-mode=true"] : []), `timeout=${timeout}`, `script-path=${at(name)}`];
+			return `SiriLLM.${name} = ${options.join(", ")}`;
+		}),
+		`SiriLLM.response = type=http-response, pattern=${SHADOWROCKET_RESPONSE_PATTERN}, requires-body=true, timeout=30, script-path=${at("response")}`,
+	];
 	return [
 		`#!name = ${NAME}`,
 		`#!desc = ${WHAT}\\n${MODELS}\\n密钥和模型名请在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。`,

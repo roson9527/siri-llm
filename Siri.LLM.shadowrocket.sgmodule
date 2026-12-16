@@ -2,7 +2,7 @@
 #!desc = 把 Siri 的通用问答和画图改成用你自己的大模型，写作工具和视觉智能也一并接管，每一项都能单独开关。\n支持 Grok / Claude / ChatGPT / Gemini / DeepSeek 和 OpenAI 兼容中转，设置面板里还能添加自己的服务商。\n密钥和模型名请在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。
 #!author = baby
 #!category = AI
-#!date = 2026-12-16 21:06:06
+#!date = 2026-12-16 21:20:11
 #!icon = https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/siri-llm.png
 #!version = 1.6.2
 #!system = ios
@@ -12,6 +12,7 @@ SiriLLM.request = type=http-request, pattern=^https:\/\/prod-yabuli\.qianwen\.co
 SiriLLM.account = type=http-request, pattern=^https:\/\/oauth2-open\.qianwen\.com\/gateway\/oauth2\/me(?:\?.*)?$, timeout=30, script-path=https://raw.githubusercontent.com/roson9527/siri-llm/main/dist/SiriLLM.account.js
 SiriLLM.image = type=http-request, pattern=^https:\/\/yabuli-sh-prod\.oss-cn-shanghai\.aliyuncs\.com\/yabuli\/image-generation\/prod\/final\/siri-llm\/[0-9a-f]+\.(?:png|jpg|webp)(?:\?.*)?$, binary-body-mode=true, timeout=30, script-path=https://raw.githubusercontent.com/roson9527/siri-llm/main/dist/SiriLLM.image.js
 SiriLLM.web = type=http-request, pattern=^https:\/\/oauth2-open\.qianwen\.com(?:\/gateway\/oauth\/banned(?:\?.*)?|\/siri-llm\/.*)$, requires-body=true, timeout=70, script-path=https://raw.githubusercontent.com/roson9527/siri-llm/main/dist/SiriLLM.web.js
+SiriLLM.response = type=http-response, pattern=^https:\/\/(?:prod-yabuli\.qianwen\.com|oauth2-open\.qianwen\.com)\/(?:siri-llm-resp\/[0-9a-f]+|siri-llm\/api\/.*|v1\/sessions\/(?:[\w-]+\/)?responses(?:\?.*)?)$, requires-body=true, timeout=30, script-path=https://raw.githubusercontent.com/roson9527/siri-llm/main/dist/SiriLLM.response.js
 
 [MITM]
 hostname = %APPEND% prod-yabuli.qianwen.com, oauth2-open.qianwen.com, yabuli-sh-prod.oss-cn-shanghai.aliyuncs.com
