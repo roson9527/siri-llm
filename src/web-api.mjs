@@ -297,23 +297,39 @@ const ACTIONS = {
 export const ACTION_NAMES = Object.freeze(Object.keys(ACTIONS));
 
 /**
- * 处理一次面板接口请求。
+ * 分发面板接口请求：同步操作直接返回结果对象，异步操作返回 Promise。
+ * Shadowrocket 上同步操作直接同步调用 `$done`，避免只靠微任务队列触发时被提前结束。
  * @param {string} action 操作名，如 save
- * @param {string|undefined} rawBody 请求体（JSON 文本）
- * @returns {Promise<object>} 响应内容（JSON）
+ * @param {string|object|undefined} rawBody 请求体（JSON 文本或已解析对象）
+ * @returns {object|Promise<object>} 响应内容（JSON）
  * @throws {ApiError} 操作不存在、请求体不是 JSON、值不合规矩时
  */
-export async function handleApi(action, rawBody) {
+export function dispatchApi(action, rawBody) {
 	const handler = Object.hasOwn(ACTIONS, action) ? ACTIONS[action] : undefined;
 	if (!handler) throw new ApiError("没有这个操作。", 404);
 	let body = {};
-	if (rawBody) {
-		try {
-			body = JSON.parse(rawBody);
-		} catch {
-			throw new ApiError("提交的内容不是 JSON。");
+	if (rawBody !== undefined && rawBody !== null && rawBody !== "") {
+		if (typeof rawBody === "string") {
+			try {
+				body = JSON.parse(rawBody);
+			} catch {
+				throw new ApiError("提交的内容不是 JSON。");
+			}
+		} else {
+			body = rawBody;
 		}
 		if (!body || typeof body !== "object" || Array.isArray(body)) throw new ApiError("提交的内容格式不对。");
 	}
 	return handler(body);
+}
+
+/**
+ * 处理一次面板接口请求（始终返回 Promise，供测试和异步调用方使用）。
+ * @param {string} action 操作名，如 save
+ * @param {string|object|undefined} rawBody 请求体（JSON 文本）
+ * @returns {Promise<object>} 响应内容（JSON）
+ * @throws {ApiError} 操作不存在、请求体不是 JSON、值不合规矩时
+ */
+export async function handleApi(action, rawBody) {
+	return dispatchApi(action, rawBody);
 }

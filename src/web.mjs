@@ -2,7 +2,7 @@ import { ENTRY_PATH, OAUTH_HOST, PANEL_PATH } from "./constants.mjs";
 import { complete, log, setLogLevel } from "./log.mjs";
 import { headerOf } from "./headers.mjs";
 import { loadArgs } from "./settings.mjs";
-import { ApiError, handleApi } from "./web-api.mjs";
+import { ApiError, dispatchApi } from "./web-api.mjs";
 import { checkToken, issueToken, randomToken } from "./web-auth.mjs";
 import { pageHeaders, renderNoticePage, renderPanelPage } from "./web-page.mjs";
 
@@ -56,30 +56,44 @@ function panel(token) {
 
 /**
  * 处理面板接口请求：必须是同站的 POST，并带着正确的令牌。
+ * 同步操作（state / save / reset / clear-stats）同步返回结果，异步操作（test / models / draw / balance）返回 Promise。
  * @param {{method?:string,headers?:Record<string,string>,body?:string}} request 请求
  * @param {string} action 操作名
- * @returns {Promise<object>} 交给 `$done` 的内容
+ * @returns {object|Promise<object>} 交给 `$done` 的内容
  */
-async function api(request, action) {
-	if (request.method !== "POST") return json(405, { ok: false, error: "只支持 POST。" });
+function api(request, action) {
+	if (String(request.method ?? "").toUpperCase() !== "POST") return json(405, { ok: false, error: "只支持 POST。" });
 	// 浏览器会标明请求从哪里发起；不是面板自己发的（比如别的网页），一律拒绝
 	const site = headerOf(request.headers, "sec-fetch-site");
 	if (site && site !== "same-origin") return json(403, { ok: false, error: "不允许从别的网页调用。" });
 	if (!checkToken(headerOf(request.headers, TOKEN_HEADER))) return json(401, { ok: false, error: "链接已过期，请回到设置里重新打开。" });
-	try {
-		return json(200, await handleApi(action, request.body));
-	} catch (error) {
+	const onError = error => {
 		if (error instanceof ApiError) return json(error.status, { ok: false, error: error.message });
 		throw error;
+	};
+	try {
+		const result = dispatchApi(action, request.body);
+		if (result && typeof result.then === "function") return result.then(data => json(200, data), onError);
+		return json(200, result);
+	} catch (error) {
+		return onError(error);
 	}
+}
+
+/** 脚本顶层兜底错误响应 */
+function fail(target, error) {
+	log.error(reasonOf(error));
+	const message = `面板出错了：${reasonOf(error)}`;
+	const nonce = newNonce();
+	return complete(target.kind === "api" ? json(500, { ok: false, error: message }) : html(500, nonce, renderNoticePage({ heading: "出错了", lines: [message], nonce })));
 }
 
 /**
  * http-request 脚本入口：负责两个地址 ——
  * 「反馈与申诉」页面（跳到设置面板）和设置面板（页面 + 接口）。这些地址都不会真的访问千问。
- * @returns {Promise<void>} `$done` 被调用后结束
+ * @returns {Promise<void>|void} `$done` 被调用后结束
  */
-export async function run() {
+export function run() {
 	let target = { kind: "missing" };
 	try {
 		setLogLevel(loadArgs().LogLevel);
@@ -88,12 +102,13 @@ export async function run() {
 		log.debug(`设置面板请求：${request.method} ${target.kind}`);
 		if (target.kind === "entry") return complete(entry());
 		if (target.kind === "page") return complete(panel(target.token));
-		if (target.kind === "api") return complete(await api(request, target.action));
-		complete(respond(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found"));
+		if (target.kind === "api") {
+			const out = api(request, target.action);
+			if (out && typeof out.then === "function") return out.then(complete, error => fail(target, error));
+			return complete(out);
+		}
+		return complete(respond(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found"));
 	} catch (error) {
-		log.error(reasonOf(error));
-		const message = `面板出错了：${reasonOf(error)}`;
-		const nonce = newNonce();
-		complete(target.kind === "api" ? json(500, { ok: false, error: message }) : html(500, nonce, renderNoticePage({ heading: "出错了", lines: [message], nonce })));
+		return fail(target, error);
 	}
 }

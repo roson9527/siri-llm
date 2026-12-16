@@ -114,10 +114,28 @@ export function client(boot) {
 				headers: { "Content-Type": "application/json", "X-Siri-Token": boot.token },
 				body: JSON.stringify(body || {}),
 			});
-			const data = await response.json().catch(() => ({ ok: false, error: "返回的内容看不懂。" }));
+			let raw = "";
+			let data;
+			if (typeof response.text === "function") {
+				raw = await response.text();
+				try {
+					data = JSON.parse(raw);
+				} catch {
+					const snippet = raw.trim().slice(0, 120);
+					data = { ok: false, error: "返回的内容看不懂（HTTP " + response.status + (snippet ? "：" + snippet : "，空响应") + "）。" };
+				}
+			} else {
+				data = await response.json().catch(() => ({ ok: false, error: "返回的内容看不懂。" }));
+			}
 			if (response.status === 401) {
 				expire();
-				return { ok: false, error: data.error || "链接已过期。" };
+				return { ok: false, error: data?.error || "链接已过期。" };
+			}
+			if (!data || typeof data !== "object") {
+				return { ok: false, error: "加载失败（HTTP " + response.status + "）：" + String(raw || data).slice(0, 120) };
+			}
+			if (!data.ok && !data.error) {
+				return { ...data, ok: false, error: "加载失败（HTTP " + response.status + "）：" + (raw || JSON.stringify(data)).slice(0, 160) };
 			}
 			return data;
 		} catch {
