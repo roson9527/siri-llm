@@ -263,11 +263,11 @@ test("Shadowrocket：只有 [Script] 和 [MITM] 两段，没有 [Panel]、engine
 		assert.equal(Boolean(match[3]), hook.body, `${name} 读请求体`);
 		assert.equal(Boolean(match[4]), hook.binary, `${name} 二进制`);
 		assert.equal(Number(match[5]), hook.timeout, `${name} 超时`);
-		assert.equal(match[6], `${BASE}/SiriLLM.${name}.js`);
+		assert.equal(match[6], `${BASE}/SiriLLM.${name}.js?v=20261105031200`);
 	}
 	assert.equal(
 		scripts[HOOKS.length],
-		`SiriLLM.response = type=http-response, pattern=${SHADOWROCKET_RESPONSE_PATTERN}, requires-body=true, timeout=30, script-path=${BASE}/SiriLLM.response.js`,
+		`SiriLLM.response = type=http-response, pattern=${SHADOWROCKET_RESPONSE_PATTERN}, requires-body=true, timeout=30, script-path=${BASE}/SiriLLM.response.js?v=20261105031200`,
 	);
 	const respPattern = new RegExp(SHADOWROCKET_RESPONSE_PATTERN);
 	assert.ok(respPattern.test(`https://${SIRI_HOST}/siri-llm-resp/0123456789abcdef`));

@@ -223,12 +223,14 @@ export function renderStash({ version, date, scriptBase = "" }) {
 export function renderShadowrocket({ version, date, scriptBase = "" }) {
 	const at = scriptUrl(scriptBase);
 	const icon = iconUrl(scriptBase);
+	const rev = scriptBase ? String(date ?? "").replace(/\D/g, "") : "";
+	const script = name => `${at(name)}${rev ? `?v=${rev}` : ""}`;
 	const scripts = [
 		...HOOKS.map(({ name, pattern, body, binary, timeout }) => {
-			const options = ["type=http-request", `pattern=${pattern}`, ...(body ? ["requires-body=true"] : []), ...(binary ? ["binary-body-mode=true"] : []), `timeout=${timeout}`, `script-path=${at(name)}`];
+			const options = ["type=http-request", `pattern=${pattern}`, ...(body ? ["requires-body=true"] : []), ...(binary ? ["binary-body-mode=true"] : []), `timeout=${timeout}`, `script-path=${script(name)}`];
 			return `SiriLLM.${name} = ${options.join(", ")}`;
 		}),
-		`SiriLLM.response = type=http-response, pattern=${SHADOWROCKET_RESPONSE_PATTERN}, requires-body=true, timeout=30, script-path=${at("response")}`,
+		`SiriLLM.response = type=http-response, pattern=${SHADOWROCKET_RESPONSE_PATTERN}, requires-body=true, timeout=30, script-path=${script("response")}`,
 	];
 	return [
 		`#!name = ${NAME}`,
