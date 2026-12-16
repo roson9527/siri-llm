@@ -224,7 +224,7 @@ export function renderShadowrocket({ version, date, scriptBase = "" }) {
 	const at = scriptUrl(scriptBase);
 	const icon = iconUrl(scriptBase);
 	const scripts = HOOKS.map(({ name, pattern, body, binary, timeout }) => {
-		const options = ["type=http-request", `pattern=${pattern}`, ...(body ? ["requires-body=1", `max-size=${body}`] : []), ...(binary ? ["binary-body-mode=1"] : []), `timeout=${timeout}`, `script-path=${at(name)}`];
+		const options = ["type=http-request", `pattern=${pattern}`, ...(body ? ["requires-body=true"] : []), ...(binary ? ["binary-body-mode=true"] : []), `timeout=${timeout}`, `script-path=${at(name)}`];
 		return `SiriLLM.${name} = ${options.join(", ")}`;
 	});
 	return [

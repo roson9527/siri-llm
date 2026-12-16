@@ -256,14 +256,14 @@ test("Shadowrocket：只有 [Script] 和 [MITM] 两段，没有 [Panel]、engine
 	for (const [index, line] of scripts.entries()) {
 		const name = HOOKS[index];
 		const hook = surgeHook(name);
-		const match = /^SiriLLM\.(\w+) = type=http-request, pattern=(\S+), (requires-body=1, max-size=(\d+), )?(binary-body-mode=1, )?timeout=(\d+), script-path=(\S+)$/.exec(line);
+		const match = /^SiriLLM\.(\w+) = type=http-request, pattern=(\S+), (requires-body=true, )?(binary-body-mode=true, )?timeout=(\d+), script-path=(\S+)$/.exec(line);
 		assert.ok(match, `格式不对：${line}`);
 		assert.equal(match[1], name);
 		assert.equal(match[2], PATTERNS[name]);
 		assert.equal(Boolean(match[3]), hook.body, `${name} 读请求体`);
-		assert.equal(Boolean(match[5]), hook.binary, `${name} 二进制`);
-		assert.equal(Number(match[6]), hook.timeout, `${name} 超时`);
-		assert.equal(match[7], `${BASE}/SiriLLM.${name}.js`);
+		assert.equal(Boolean(match[4]), hook.binary, `${name} 二进制`);
+		assert.equal(Number(match[5]), hook.timeout, `${name} 超时`);
+		assert.equal(match[6], `${BASE}/SiriLLM.${name}.js`);
 	}
 });
 

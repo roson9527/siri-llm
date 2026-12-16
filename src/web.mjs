@@ -1,6 +1,7 @@
 import { ENTRY_PATH, OAUTH_HOST, PANEL_PATH } from "./constants.mjs";
 import { complete, log, setLogLevel } from "./log.mjs";
 import { headerOf } from "./headers.mjs";
+import { APP } from "./platform.mjs";
 import { loadArgs } from "./settings.mjs";
 import { ApiError, dispatchApi } from "./web-api.mjs";
 import { checkToken, issueToken, randomToken } from "./web-auth.mjs";
@@ -27,7 +28,7 @@ export function route(url) {
 	return { kind: "missing" };
 }
 
-const respond = (status, headers, body) => ({ response: { status, headers, body } });
+const respond = (status, headers, body) => ({ response: { status, headers: APP === "Shadowrocket" ? { ...headers, Connection: "close" } : headers, body } });
 const html = (status, nonce, body, script = false) => respond(status, pageHeaders(nonce, { script }), body);
 const json = (status, data) => respond(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }, JSON.stringify(data));
 /** 每个页面响应用一个新的随机数（内容安全策略要用） */

@@ -135,7 +135,10 @@ export function client(boot) {
 				return { ok: false, error: "加载失败（HTTP " + response.status + "）：" + String(raw || data).slice(0, 120) };
 			}
 			if (!data.ok && !data.error) {
-				return { ...data, ok: false, error: "加载失败（HTTP " + response.status + "）：" + (raw || JSON.stringify(data)).slice(0, 160) };
+				const ct = response.headers?.get?.("content-type") || "-";
+				const xcto = response.headers?.get?.("x-content-type-options") || "-";
+				const url = response.url || "api/" + action;
+				return { ...data, ok: false, error: "加载失败（HTTP " + response.status + " · ct=" + ct + " · xcto=" + xcto + " · " + url + "）：" + (raw || JSON.stringify(data)).slice(0, 160) };
 			}
 			return data;
 		} catch {
