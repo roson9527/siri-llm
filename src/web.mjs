@@ -28,7 +28,28 @@ export function route(url) {
 	return { kind: "missing" };
 }
 
-const respond = (status, headers, body) => ({ response: { status, headers: APP === "Shadowrocket" ? { ...headers, Connection: "close" } : headers, body } });
+/** 计算字符串的 UTF-8 字节长度（不依赖 TextEncoder / Buffer） */
+const utf8Length = text => {
+	let bytes = 0;
+	for (let i = 0; i < text.length; i++) {
+		const code = text.charCodeAt(i);
+		if (code < 0x80) bytes += 1;
+		else if (code < 0x800) bytes += 2;
+		else if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
+			bytes += 4;
+			i++;
+		} else bytes += 3;
+	}
+	return bytes;
+};
+
+const respond = (status, headers, body) => ({
+	response: {
+		status,
+		headers: APP === "Shadowrocket" ? { ...headers, ...(body ? { "Content-Length": String(utf8Length(body)), "X-Siri-Len": String(body.length) } : {}), Connection: "close" } : headers,
+		body,
+	},
+});
 const html = (status, nonce, body, script = false) => respond(status, pageHeaders(nonce, { script }), body);
 const json = (status, data) => respond(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }, JSON.stringify(data));
 /** 每个页面响应用一个新的随机数（内容安全策略要用） */

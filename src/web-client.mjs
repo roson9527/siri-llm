@@ -137,8 +137,10 @@ export function client(boot) {
 			if (!data.ok && !data.error) {
 				const ct = response.headers?.get?.("content-type") || "-";
 				const xcto = response.headers?.get?.("x-content-type-options") || "-";
+				const xlen = response.headers?.get?.("x-siri-len") || "-";
+				const cl = response.headers?.get?.("content-length") || "-";
 				const url = response.url || "api/" + action;
-				return { ...data, ok: false, error: "加载失败（HTTP " + response.status + " · ct=" + ct + " · xcto=" + xcto + " · " + url + "）：" + (raw || JSON.stringify(data)).slice(0, 160) };
+				return { ...data, ok: false, error: "加载失败（HTTP " + response.status + " · ct=" + ct + " · xcto=" + xcto + " · xlen=" + xlen + " · cl=" + cl + " · " + url + "）：" + (raw || JSON.stringify(data)).slice(0, 160) };
 			}
 			return data;
 		} catch {
