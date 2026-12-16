@@ -42,8 +42,8 @@ const ask = siriBody([{ type: "text", text: "嘿Siri你好" }]);
 const openaiReply = content => ({ choices: [{ message: { content } }] });
 const toolCall = args => ({ choices: [{ message: { content: null, tool_calls: [{ type: "function", function: { name: "generate_image", arguments: JSON.stringify(args) } }] } }] });
 
-test("打包文件：六个脚本，不依赖 Node（没有 require / import / process 调用）、只含 ASCII、体积合理", () => {
-	assert.deepEqual(Object.keys(code).sort(), ["SiriLLM.account.js", "SiriLLM.image.js", "SiriLLM.panel.js", "SiriLLM.request.js", "SiriLLM.response.js", "SiriLLM.web.js"]);
+test("打包文件：五个脚本，不依赖 Node（没有 require / import / process 调用）、只含 ASCII、体积合理", () => {
+	assert.deepEqual(Object.keys(code).sort(), ["SiriLLM.account.js", "SiriLLM.image.js", "SiriLLM.panel.js", "SiriLLM.request.js", "SiriLLM.web.js"]);
 	for (const [name, text] of Object.entries(code)) {
 		assert.ok(!/\brequire\(/.test(text), `${name} 不应有 require`);
 		assert.ok(!/^\s*(import|export)\s/m.test(text), `${name} 不应有 ES 模块语句`);

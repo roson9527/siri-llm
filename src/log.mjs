@@ -1,6 +1,5 @@
 import { $app, Console, done } from "./deps.mjs";
 import { forward } from "./forward.mjs";
-import { bridgeHost, stashResponse } from "./shadowrocket-bridge.mjs";
 
 const RANK = { OFF: 0, ERROR: 1, WARN: 2, INFO: 3, DEBUG: 4, ALL: 5 };
 
@@ -49,10 +48,15 @@ export function complete(payload) {
 		const [backgroundColor, icon] = TILES[style] ?? TILES.info;
 		return done({ ...tile, backgroundColor, icon });
 	}
-	if ($app === "Shadowrocket" && payload.response) {
-		const host = bridgeHost();
-		const rewritten = host ? stashResponse(payload.response, host) : null;
-		if (rewritten) return done(rewritten);
+	// Shadowrocket http-request 读过 $request.body 后，若用 $done({response}) 返回本地响应，
+	// 会把响应正文替换成请求正文；在顶层同时放一份 body / bodyBytes（= 响应正文）即可绕过。
+	if ($app === "Shadowrocket" && payload.response && typeof payload.response === "object") {
+		const { response } = payload;
+		return done({
+			...payload,
+			...(response.body !== undefined && payload.body === undefined && { body: response.body }),
+			...(response.bodyBytes !== undefined && payload.bodyBytes === undefined && { bodyBytes: response.bodyBytes }),
+		});
 	}
 	done(payload);
 }

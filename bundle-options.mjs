@@ -13,7 +13,6 @@ export const bundleOptions = {
 		"SiriLLM.image": "src/image.entry.mjs",
 		"SiriLLM.panel": "src/panel.entry.mjs",
 		"SiriLLM.web": "src/web.entry.mjs",
-		"SiriLLM.response": "src/response.entry.mjs",
 	},
 	outdir: "dist",
 	bundle: true,

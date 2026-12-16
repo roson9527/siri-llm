@@ -30,6 +30,3 @@ export const PATTERNS = {
 	web: String.raw`^https:\/\/${escapeHost(OAUTH_HOST)}(?:${escapePath(ENTRY_PATH)}(?:\?.*)?|${escapePath(PANEL_PATH)}.*)$`,
 	image: String.raw`^https:\/\/${escapeHost(IMAGE_HOST)}${escapePath(IMAGE_PATH)}[0-9a-f]+\.(?:png|jpg|webp)(?:\?.*)?$`,
 };
-
-/** Shadowrocket 两段式桥接（Stage 2 http-response）的匹配正则：同时匹配改写后的空路径与原 POST 地址 */
-export const SHADOWROCKET_RESPONSE_PATTERN = String.raw`^https:\/\/(?:${escapeHost(SIRI_HOST)}|${escapeHost(OAUTH_HOST)})\/(?:siri-llm-resp\/[0-9a-f]+|siri-llm\/api\/.*|v1\/sessions\/(?:[\w-]+\/)?responses(?:\?.*)?)$`;
